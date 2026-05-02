@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语单词连连看 - 词汇挑战</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --text-color: #e6e6e6;
+            --card-radius: 12px;
+            --success-glow: 0 0 20px 5px rgba(255, 215, 0, 0.7);
+            --error-shake: 0 0 20px 5px rgba(255, 0, 0, 0.7);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        h1 { 
+            margin-bottom: 10px; 
+            color: #00ff88; 
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+            font-size: 2em;
+        }
+
+        /* 状态栏 */
+        .status-bar {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 30px;
+            border-radius: 50px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 30px;
+            font-weight: bold;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .status-item span { 
+            font-family: monospace; 
+            font-size: 1.4em; 
+            color: #00ff88;
+            text-shadow: 0 0 5px #00ff88;
+        }
+
+        /* 游戏区域 */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 1000px;
+            margin-bottom: 20px;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: #4a4a7d;
+            border-radius: var(--card-radius);
+            padding: 15px 10px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em;
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            user-select: none;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 80px;
+            word-break: break-word;
+            border: 3px solid transparent;
+        }
+
+        .card:active { 
+            transform: scale(0.9) translateY(2px); 
+        }
+
+        /* 选中状态 */
+        .card.selected {
+            transform: scale(1.08) translateY(-5px);
+            z-index: 10;
+            border-color: #fff;
+        }
+
+        /* 错误抖动动画 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-8px) rotate(-5deg); }
+            75% { transform: translateX(8px) rotate(5deg); }
+        }
+
+        /* 消除动画 */
+        @keyframes explode {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(3) translateY(-50px); opacity: 0; }
+        }
+
+        /* 消除状态 */
+        .card.hidden {
+            animation: explode 0.7s forwards;
+            pointer-events: none;
+        }
+
+        /* 错误状态 */
+        .card.wrong {
+            animation: shake 0.5s;
+            box-shadow: var(--error-shake);
+            background: #ff4757 !important;
+        }
+
+        /* 按钮 */
+        button {
+            background: #1e90ff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(30, 144, 255, 0.4);
+        }
+        button:hover { 
+            background: #00bfff; 
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 191, 255, 0.6);
+        }
+
+        /* 通知弹窗 */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #ff6b6b;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 20px;
+            position: fixed;
+            z-index: 99;
+            bottom: 30px;
+            font-weight: bold;
+            font-size: 1.2em;
+            box-shadow: 0 0 20px #ff6b6b;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+        #toast.show { 
+            visibility: visible; 
+            opacity: 1; 
+            bottom: 50px; 
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>单词消消乐 - 词汇挑战</h1>
+
+    <div class="status-bar">
+        <div class="status-item">⏱️ 用时<br><span id="timer">0</span>s</div>
+        <div class="status-item">🔄 尝试<br><span id="attempts">0</span></div>
+        <div class="status-item">✅ 剩余<br><span id="remaining">0</span></div>
+    </div>
+
+    <div id="game-board">
+        <!-- 卡片将通过JS生成 -->
+    </div>
+
+    <button onclick="initGame()">🔄 重新开始</button>
+
+    <div id="toast">❌ 匹配错误！再试一次！</div>
+
+<script>
+    // ================= 数据区域 (已植入您的Excel单词) =================
+    const wordList = [
+        { en: "sky", cn: "天空" },
+        { en: "sea", cn: "海" },
+        { en: "mountain", cn: "山" },
+        { en: "river", cn: "河" },
+        { en: "clothes", cn: "衣服" },
+        { en: "plant", cn: "植物" },
+        { en: "gloves", cn: "手套" },
+        { en: "colour", cn: "颜色" },
+        { en: "light blue", cn: "淡蓝色的" },
+        { en: "dark blue", cn: "深蓝色的" },
+    ];
+    // =================================================================
+
+    const board = document.getElementById('game-board');
+    const timerEl = document.getElementById('timer');
+    const attemptsEl = document.getElementById('attempts');
+    const remainingEl = document.getElementById('remaining');
+    const toastEl = document.getElementById('toast');
+
+    let cards = [];
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false;
+    let attempts = 0;
+    let remainingPairs = 0;
+    let time = 0;
+    let timerInterval = null;
+
+    // 生成随机颜色 (HSL模式，保证颜色鲜艳)
+    function getRandomColor() {
+        const hue = Math.floor(Math.random() * 360);
+        const saturation = 70 + Math.floor(Math.random() * 30); // 70%-100%
+        const lightness = 40 + Math.floor(Math.random() * 20); // 40%-60%
+        return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+    }
+
+    // 初始化游戏
+    function initGame() {
+        // 重置状态
+        clearInterval(timerInterval);
+        time = 0;
+        attempts = 0;
+        remainingPairs = wordList.length;
+        updateStats();
+        board.innerHTML = '';
+        cards = [];
+        firstCard = null;
+        secondCard = null;
+        lockBoard = false;
+
+        // 创建卡片数据 (中英文各一张)
+        let gameCards = [];
+        wordList.forEach((word, index) => {
+            gameCards.push({ id: index, type: 'en', text: word.en, matchId: index });
+            gameCards.push({ id: index, type: 'cn', text: word.cn, matchId: index });
+        });
+
+        // 洗牌
+        gameCards.sort(() => 0.5 - Math.random());
+
+        // 生成DOM
+        gameCards.forEach(cardData => {
+            const card = document.createElement('div');
+            card.classList.add('card');
+            card.innerText = cardData.text;
+            card.dataset.matchId = cardData.matchId; // 用于匹配的核心ID
+            card.style.backgroundColor = getRandomColor();
+
+            card.addEventListener('click', flipCard);
+            board.appendChild(card);
+            cards.push(card);
+        });
+
+        // 开始计时
+        timerInterval = setInterval(() => {
+            time++;
+            timerEl.innerText = time;
+        }, 1000);
+    }
+
+    function flipCard() {
+        if (lockBoard) return;
+        if (this === firstCard) return;
+
+        this.classList.add('selected');
+
+        if (!firstCard) {
+            firstCard = this;
+            return;
+        }
+
+        secondCard = this;
+        attempts++;
+        updateStats();
+        checkForMatch();
+    }
+
+    function checkForMatch() {
+        let isMatch = firstCard.dataset.matchId === secondCard.dataset.matchId;
+
+        if (isMatch) {
+            handleMatch();
+        } else {
+            handleMismatch();
+        }
+    }
+
+    function handleMatch() {
+        // 添加成功闪光效果
+        firstCard.style.boxShadow = "0 0 15px 5px rgba(255, 215, 0, 0.9)";
+        secondCard.style.boxShadow = "0 0 15px 5px rgba(255, 215, 0, 0.9)";
+        
+        setTimeout(() => {
+            firstCard.classList.add('hidden');
+            secondCard.classList.add('hidden');
+            
+            remainingPairs--;
+            updateStats();
+
+            resetBoard();
+
+            if (remainingPairs === 0) {
+                clearInterval(timerInterval);
+                setTimeout(() => {
+                    alert(`🎉 恭喜通关！完美记忆！\n总用时: ${time}秒\n总尝试: ${attempts}次`);
+                }, 500);
+            }
+        }, 400);
+    }
+
+    function handleMismatch() {
+        lockBoard = true;
+        showToast();
+
+        // 添加抖动和变红动画
+        firstCard.classList.add('wrong');
+        secondCard.classList.add('wrong');
+
+        setTimeout(() => {
+            firstCard.classList.remove('selected', 'wrong');
+            secondCard.classList.remove('selected', 'wrong');
+            resetBoard();
+        }, 800);
+    }
+
+    function resetBoard() {
+        [firstCard, secondCard, lockBoard] = [null, null, false];
+    }
+
+    function showToast() {
+        toastEl.classList.add('show');
+        setTimeout(() => { 
+            toastEl.classList.remove('show'); 
+        }, 1500);
+    }
+
+    function updateStats() {
+        attemptsEl.innerText = attempts;
+        remainingEl.innerText = remainingPairs;
+    }
+
+    // 启动游戏
+    initGame();
+</script>
+
+</body>
+</html>
